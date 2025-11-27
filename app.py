@@ -2,6 +2,7 @@ import sys
 import os
 import streamlit as st
 import requests
+import sqlite3
 
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -11,7 +12,7 @@ if ROOT_DIR not in sys.path:
 from api.fetch_weather import get_weather   
 
 
-API_URL = "http://127.0.0.1:8000"   
+API_URL = "http://127.0.0.1:8001"
 
 
 
@@ -100,5 +101,71 @@ if page == "Pretraga vremena":
             st.write(f"🌈 Stanje: {weather['condition']}")
 
 
+def init_db():
+    conn = sqlite3.connect("gradovi.db")
+    c = conn.cursor()
+    c.execute('''
+        CREATE TABLE IF NOT EXISTS Cities (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user TEXT NOT NULL,
+            name TEXT NOT NULL
+        )
+    ''')
+    conn.commit()
+    conn.close()
+
+
+def spremi_grad(user, grad_ime):
+    conn = sqlite3.connect("gradovi.db")
+    c = conn.cursor()
+    c.execute("INSERT INTO Cities (user, name) VALUES (?, ?)", (user, grad_ime))
+    conn.commit()
+    conn.close()
+
+
+def dohvati_gradove(user):
+    conn = sqlite3.connect("gradovi.db")
+    c = conn.cursor()
+    c.execute("SELECT name FROM Cities WHERE user=?", (user,))
+    gradovi = c.fetchall()
+    conn.close()
+    return [g[0] for g in gradovi]
+
+
+
+init_db()
+
 if page == "Moji gradovi":
-    st.info("Funkcija spremanja gradova stiže odmah kada dodamo Cities tabelu u backend!")
+    st.header("Dodaj novi grad")
+
+
+    novi_grad = st.text_input("Unesi ime grada:")
+    if st.button("Spremi grad"):
+        if novi_grad.strip() != "":
+            spremi_grad(st.session_state['user']['username'], novi_grad.strip())
+            st.success(f"Grad '{novi_grad}' je uspješno spremljen!")
+        else:
+            st.error("Molimo unesite ime grada!")
+
+    st.subheader("Vaši spremljeni gradovi")
+    gradovi = dohvati_gradove(st.session_state['user']['username'])
+
+    if gradovi:
+
+        for grad in gradovi:
+            if st.button(f"Prikaži vrijeme za {grad}"):
+                weather = get_weather(grad)
+                if "error" in weather:
+                    st.error(weather["error"])
+                else:
+                    st.subheader(f"Vrijeme u {weather['city']}")
+                    icon_url = f"http://openweathermap.org/img/wn/{weather['icon']}@2x.png"
+                    st.image(icon_url, width=120)
+                    st.write(f"🌡️ Temp: {weather['temperature']} °C")
+                    st.write(f"⬆ Max: {weather['temp_max']} °C")
+                    st.write(f"⬇ Min: {weather['temp_min']} °C")
+                    st.write(f"💧 Vlažnost: {weather['humidity']} %")
+                    st.write(f"💨 Vjetar: {weather['wind_speed']} m/s")
+                    st.write(f"🌈 Stanje: {weather['condition']}")
+    else:
+        st.info("Još nemate spremljenih gradova.")

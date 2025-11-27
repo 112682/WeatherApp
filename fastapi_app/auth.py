@@ -6,7 +6,7 @@ from . import models, schemas, database
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
 
 
 def get_db():
@@ -21,12 +21,7 @@ def get_db():
 @router.post("/register", response_model=schemas.UserOut)
 def register(user: schemas.UserCreate, db: Session = Depends(get_db)):
 
-    #existing = db.query(models.User).filter(models.User.username == user.username).first()
-   # if existing:
-        #raise HTTPException(status_code=400, detail="Username već postoji")
 
-    #hashed_pw = pwd_context.hash(user.password)
-   # new_user = models.User(username=user.username, hashed_password=hashed_pw)
 
     uname = user.username.strip().lower
 
@@ -37,8 +32,7 @@ def register(user: schemas.UserCreate, db: Session = Depends(get_db)):
     if existing:
         raise HTTPException(status_code=400, detail="Username već postoji")
 
-    hashed_pw = pwd_context.hash(user.password)
-    new_user = models.User(username=uname, hashed_password=hashed_pw)
+    new_user = models.User(username=uname, hashed_password=user.password)
 
     db.add(new_user)
     db.commit()
@@ -54,7 +48,7 @@ def login(user: schemas.UserLogin, db: Session = Depends(get_db)):
     print("existing =", db_user)
 
 
-    if not db_user or not pwd_context.verify(user.password, db_user.hashed_password):
+    if not db_user or not user.password == db_user.user_password:
         raise HTTPException(status_code=400, detail="Pogrešan username ili password")
 
     return {"message": "Login uspješan", "user_id": db_user.id}
